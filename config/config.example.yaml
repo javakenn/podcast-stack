@@ -1,0 +1,34 @@
+# =============================================================================
+# Personalized Podcast — config template
+# =============================================================================
+# Copy to ~/.personalized-podcast/config.yaml and customize.
+# API keys go in .env (NOT here).
+# =============================================================================
+
+show_name: "Your Show Name"
+description: "What this podcast is about."
+owner_email: "you@example.com"
+hosts: 2
+length_minutes: 10
+tone: "Casual, like two friends chatting over coffee"
+language: "en"   # or "zh"
+
+tts:
+  provider: "fishaudio"
+  api_key_env: "FISH_API_KEY"
+  model: "s2-pro"                # Fish Audio latest model
+  latency: "balanced"            # balanced=slower but more natural prosody
+  # Browse voices at https://fish.audio/discovery
+  host_a_voice_id: "REPLACE_WITH_VOICE_ID_A"
+  host_a_speed: 1.0              # 1.0=normal, 1.3=fast, 0.8=slow
+  host_a_temperature: 0.85
+  host_b_voice_id: "REPLACE_WITH_VOICE_ID_B"
+  host_b_speed: 1.0
+  host_b_temperature: 0.85
+
+publish:
+  github_repo: "YOUR_GH_USER/podcast-feed"
+  base_url: "https://YOUR_GH_USER.github.io/podcast-feed"
+
+retention:
+  max_episodes: 30

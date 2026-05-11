@@ -1,0 +1,37 @@
+# =============================================================================
+# Personalized Podcast — 中文配置
+# =============================================================================
+# API keys go in ~/.personalized-podcast/.env (NOT here).
+# =============================================================================
+
+# --- Show Settings ---
+show_name: "说不清的事"
+description: "KAI 和 Shan 主持的播客，探讨亲密关系的话题"
+owner_email: "javakenn@gmail.com"   # RSS 联系人 / Spotify 提交需要
+hosts: 2
+length_minutes: 10
+tone: "轻松自然的对话,像两个朋友在咖啡店聊天"
+language: "zh"
+
+# --- Text-to-Speech Settings ---
+tts:
+  provider: "fishaudio"
+  api_key_env: "FISH_API_KEY"
+  model: "s2-pro"          # Fish Audio 最新旗舰，prosody 最强
+  latency: "balanced"      # 慢一点但语调更自然（normal=快/糙，balanced=慢/好）
+  # 中文音色 — 浏览 https://fish.audio/discovery 可以替换
+  host_a_voice_id: "d0503d482bea48e3aff5d2fc6159f875"   # KAI / K叔 (男)
+  host_a_speed: 1.3                                      # K叔 1.3倍速
+  host_a_temperature: 0.85                               # K叔 沉稳带起伏
+  host_b_voice_id: "822260b1fe7f4562bde2a38b3f2e335f"   # Shan / S姐 (女)
+  host_b_speed: 1.15                                     # S姐 1.15倍速
+  host_b_temperature: 0.85                               # S姐 与 K叔 一致
+
+# --- RSS Feed ---
+publish:
+  github_repo: "javakenn/podcast-feed"
+  base_url: "https://javakenn.github.io/podcast-feed"
+
+# --- Retention ---
+retention:
+  max_episodes: 30
