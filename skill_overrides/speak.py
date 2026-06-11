@@ -53,7 +53,63 @@ def check_ffmpeg():
         )
 
 
-def generate_audio(script_segments, config, logger=None, title=None):
+def resolve_next_vol(config, episodes_dir, explicit_vol=None, logger=None):
+    """
+    Decide the episode number for the new MP3.
+
+    Priority:
+      1. explicit_vol (from --vol) — caller knows best, no guessing.
+      2. highest Vol.N in the PUBLISHED feed.xml + 1 — the authoritative record
+         of what's actually been released.
+      3. fallback: highest Vol.N among local ~/podcast/*.mp3 + 1 (offline only).
+
+    The local-glob fallback is what bit us before: this machine only syncs a
+    subset of episodes, so it under-counts and collides (e.g. numbered a new
+    episode Vol.10 when the feed already had Vol.10). The feed is the truth.
+    """
+    import re
+    if explicit_vol is not None:
+        if logger:
+            logger.info(f"Episode number set explicitly: Vol.{int(explicit_vol)}")
+        return int(explicit_vol)
+
+    # 2. Ask the published feed (source of truth)
+    base_url = (config.get("publish", {}) or {}).get("base_url")
+    if base_url:
+        feed_url = base_url.rstrip("/") + "/feed.xml"
+        try:
+            with httpx.Client(timeout=15.0) as client:
+                feed = client.get(feed_url).text
+            vols = [int(n) for n in re.findall(r"/Vol\.(\d+)-", feed)]
+            if vols:
+                nxt = max(vols) + 1
+                if logger:
+                    logger.info(
+                        f"Next episode from feed: Vol.{nxt} "
+                        f"(highest published is Vol.{max(vols)})"
+                    )
+                return nxt
+        except Exception as e:
+            if logger:
+                logger.warning(
+                    f"Couldn't read feed for numbering ({e}); "
+                    f"falling back to local files."
+                )
+
+    # 3. Offline fallback — local podcast dir (may be incomplete on this machine)
+    existing = [int(m.group(1)) for f in episodes_dir.glob("Vol.*-*.mp3")
+                if (m := re.match(r"Vol\.(\d+)-", f.name))]
+    nxt = max(existing, default=0) + 1
+    if logger:
+        logger.warning(
+            f"Using LOCAL file numbering: Vol.{nxt}. "
+            f"Verify against the feed — this machine may not have every episode. "
+            f"Pass --vol N to set it explicitly."
+        )
+    return nxt
+
+
+def generate_audio(script_segments, config, logger=None, title=None, vol=None):
     """
     Converts script segments into a single MP3 file.
 
@@ -256,13 +312,11 @@ def generate_audio(script_segments, config, logger=None, title=None):
         combined = combined.fade_out(1000)
 
         # Step 5: Export the final MP3
-        # Output to ~/podcast/Vol.{N}-{YYYY-MM-DD}[-{title}].mp3, N auto-increments
+        # Output to ~/podcast/Vol.{N}-{YYYY-MM-DD}[-{title}].mp3
         import re
         episodes_dir = Path.home() / "podcast"
         episodes_dir.mkdir(parents=True, exist_ok=True)
-        existing = [int(m.group(1)) for f in episodes_dir.glob("Vol.*-*.mp3")
-                    if (m := re.match(r"Vol\.(\d+)-", f.name))]
-        next_vol = max(existing, default=0) + 1
+        next_vol = resolve_next_vol(config, episodes_dir, vol, logger)
         date_str = datetime.now().strftime("%Y-%m-%d")
         if title:
             safe_title = re.sub(r"[/\\:*?\"<>|]", "_", title).strip()
@@ -305,6 +359,8 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Generate podcast audio from a script JSON file")
     parser.add_argument("--script", required=True, help="Path to the script JSON file")
     parser.add_argument("--title", default=None, help="Optional episode title appended to filename")
+    parser.add_argument("--vol", type=int, default=None,
+                        help="Explicit episode number; overrides feed-based auto-numbering")
     args = parser.parse_args()
 
     logger = setup_logging()
@@ -315,5 +371,5 @@ if __name__ == "__main__":
         script = json.load(f)
 
     logger.info(f"Loaded script with {len(script)} segments")
-    output_path = generate_audio(script, config, logger, title=args.title)
+    output_path = generate_audio(script, config, logger, title=args.title, vol=args.vol)
     print(f"\nAudio file created: {output_path}")
